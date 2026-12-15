@@ -1,0 +1,1 @@
+Host these files together on a private or authorized HTTPS static host. Open index.html in Safari, Share > Add to Home Screen. Scroll below ride to My Sensors. Offline cache requires successful initial online load. Recorded GPS and sensor simulation only. Route data is embedded; do not publish publicly without consent.
