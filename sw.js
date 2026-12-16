@@ -1,4 +1,4 @@
-const C='cis60-v1';
+const C='cis64-v1';
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-v58-180.png','./icon-v58-192.png','./icon-v58-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cis')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
