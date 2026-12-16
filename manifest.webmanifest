@@ -1,1 +1,24 @@
-{"name":"CIS Orbit 54","short_name":"CIS","start_url":"./index.html","display":"standalone","background_color":"#000000","theme_color":"#000000","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "CIS — Cycling Intelligence System",
+  "short_name": "CIS",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b0d",
+  "theme_color": "#070b0d",
+  "icons": [
+    {
+      "src": "icon-v58-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-v58-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
