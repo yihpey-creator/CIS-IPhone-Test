@@ -1,5 +1,5 @@
 /* Version-specific app-shell cache. No ride records, routing responses or map tiles are cached here. */
-const PREFIX='cis-field:'+self.registration.scope+':',CACHE=PREFIX+'114-1';
+const PREFIX='cis-field:'+self.registration.scope+':',CACHE=PREFIX+'114-2';
 const ASSETS=["./canvas-vector.js", "./field-test.js", "./float-iq.js", "./heading-engine.js", "./icon-v58-180.png", "./icon-v58-192.png", "./icon-v58-512.png", "./index.html", "./manifest.webmanifest", "./map-gestures.js", "./navigation-cues.js", "./pre-ride-map.js", "./record-controls.js", "./ride-data.js", "./ride-export.js", "./ride-hub.js", "./ride-insight.js", "./ride-sensors.js", "./ride-strategy.js", "./ride-v73.css", "./route-search.js", "./vector-map.js"];
 const scopedAssets=new Set(ASSETS.map(s=>new URL(s,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));

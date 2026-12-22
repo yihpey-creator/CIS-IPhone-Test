@@ -514,7 +514,6 @@ function tacticalChart(row,km,st,mode,chart){
  chart.innerHTML=out;return chart;
 }
 // All non-terrain live charts draw into their measured flex slot.
-function gaugeHeight(kind=livePlan.dataset.kind){const rect=livePlan.getBoundingClientRect(),w=Math.max(1,rect.width),extra=kind==='terrain'?38:58,available=Math.max(44,rect.height-extra);return Math.max(55,Math.min(240,420*available/w))}
 function rhythmChart(row,km,st,chart){
  const rect=chart.getBoundingClientRect(),w=Math.max(1,rect.width),h=Math.max(1,rect.height),band=S.cadence(row.grade),cad=st?.telemetry?.cad,available=st?.telemetry?.available?.cad||f(cad),valid=!!st?.matched&&f(cad);chart.setAttribute('viewBox','0 0 '+w+' '+h);
  const progress=pct(km,row),cx=10+(w-20)*progress,py=h-5,rail='<rect x="10" y="'+(py-2)+'" width="'+(w-20)+'" height="3" rx="1.5" fill="#283236"/><rect x="10" y="'+(py-2)+'" width="'+((w-20)*progress)+'" height="3" rx="1.5" fill="#c8fa64"/><circle cx="'+cx+'" cy="'+(py-.5)+'" r="4" fill="'+(st?.matched?'#fff':'#101717')+'" stroke="#fff" stroke-width="1.3"/>';
@@ -630,7 +629,7 @@ function liveUpdate(fix,active,timer,accuracy,telemetry={},paint=true){
  liveStatus={matched:true,km:matchKm??0,row,exec:x,telemetry,label:''};drawIQ();
 }
 let gaugeResizeFrame=0;
-new ResizeObserver(()=>{if(app.dataset.source!=='live'||!['map','orbit'].includes(app.dataset.display)||iqPanel.hidden||!['rhythm','race'].includes(iqPanel.dataset.kind)||gaugeResizeFrame)return;gaugeResizeFrame=requestAnimationFrame(()=>{gaugeResizeFrame=0;renderLiveIQ()})}).observe(iqPanel);
+new ResizeObserver(()=>{if(app.dataset.source!=='live'||!['map','orbit'].includes(app.dataset.display)||iqPanel.hidden||!['tactical','rhythm','race'].includes(iqPanel.dataset.kind)||gaugeResizeFrame)return;gaugeResizeFrame=requestAnimationFrame(()=>{gaugeResizeFrame=0;renderLiveIQ()})}).observe(iqPanel);
 document.addEventListener('cis-record-start',()=>{
  clearTaskPreview();syncRouteControls();closeDrawer();
  if(!overlay.hidden&&['search','search-actions','alternatives','route','route-actions','loading'].includes(view))dismiss();
