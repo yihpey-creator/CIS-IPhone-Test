@@ -1,6 +1,6 @@
 /* Version-specific app-shell cache. No ride records, routing responses or map tiles are cached here. */
-const PREFIX='cis-field:'+self.registration.scope+':',CACHE=PREFIX+'116-1';
-const ASSETS=["./canvas-vector.js", "./field-test.js", "./float-iq.js", "./heading-engine.js", "./icon-v58-180.png", "./icon-v58-192.png", "./icon-v58-512.png", "./index.html", "./manifest.webmanifest", "./map-gestures.js", "./navigation-cues.js", "./pre-ride-map.js", "./record-controls.js", "./ride-data.js", "./ride-journal.js", "./ride-export.js", "./ride-hub.js", "./ride-insight.js", "./ride-sensors.js", "./ride-strategy.js", "./ride-v73.css", "./route-search.js", "./vector-map.js"];
+const PREFIX='cis-field:'+self.registration.scope+':',CACHE=PREFIX+'116-2';
+const ASSETS=["./canvas-vector.js", "./field-test.js", "./float-iq.js", "./heading-engine.js", "./icon-v58-180.png", "./icon-v58-192.png", "./icon-v58-512.png", "./index.html", "./manifest.webmanifest", "./map-gestures.js", "./navigation-cues.js", "./pre-ride-map.js", "./record-controls.js", "./ride-data.js", "./ride-journal.js", "./ride-export.js", "./ride-hub.js", "./ride-insight.js", "./ride-sensors.js", "./ride-strategy.js", "./ride-v73.css?v=116.1", "./viewport-layout.js?v=116.1", "./route-search.js", "./vector-map.js"];
 const scopedAssets=new Set(ASSETS.map(s=>new URL(s,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

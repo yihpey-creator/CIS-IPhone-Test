@@ -742,3 +742,33 @@ html,body{margin:0;min-height:100%;background:#000}
 #replay55[data-source=live] #v73-hub{inset:0}
 #replay55[data-source=live] #v73-sheet{box-sizing:border-box;max-height:calc(100% - env(safe-area-inset-top,0px))}
 @media(display-mode:standalone){html,body.replay-open{background:#000;overscroll-behavior:none}}
+
+/* V116.1: one normal-flow viewport shell. No fixed-root clipping on iOS PWA.
+   Status-bar and home-indicator clearances are applied once, only to controls. */
+html{color-scheme:dark}
+body.replay-open{margin:0;overflow:hidden;overscroll-behavior:none}
+#replay55[data-source=live]{
+ position:relative;inset:auto;top:var(--cis-view-top,0px);
+ height:100vh;height:100dvh;height:var(--cis-view-height,100dvh);
+ width:min(var(--cis-view-width,100%),520px);max-width:none;
+ margin:0 auto;padding:0;box-sizing:border-box;overflow:hidden;
+}
+@media(max-width:600px){
+ html,body.replay-open{background:#0c100e}
+ #replay55[data-source=live]{width:var(--cis-view-width,100%);margin:0;border:0}
+}
+#replay55[data-source=live] #v65-maneuver{
+ min-height:calc(50px + env(safe-area-inset-top,0px));
+ padding-top:env(safe-area-inset-top,0px);padding-bottom:2px;
+ padding-left:max(12px,env(safe-area-inset-left,0px));
+ padding-right:max(12px,env(safe-area-inset-right,0px));
+ background:#000;flex:none;
+}
+#replay55[data-source=live] .l61-controls,
+#replay55[data-source=live] .l61-controls[data-recording=true],
+#replay55[data-source=live] .l61-controls[data-recording=true][data-rec-collapsed=true]{
+ padding-bottom:env(safe-area-inset-bottom,0px);
+ padding-left:max(12px,env(safe-area-inset-left,0px));
+ padding-right:max(12px,env(safe-area-inset-right,0px));
+ background:#0c100e;margin-bottom:0;flex:none;
+}
