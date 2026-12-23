@@ -107,15 +107,16 @@ function mount(draw){
 function label(){if(!badge)return;badge.textContent=locationState;badge.hidden=!(enabled&&street&&idle&&locationState)}
 function changed(){label();redraw()}
 function locate(explicit=false){
- if(requesting||!navigator.geolocation||!idle)return;
+ if(requesting||(!root.CISNative&&!navigator.geolocation)||!idle)return;
  const token=++requestId;requesting=true;locationState='';changed();
- navigator.geolocation.getCurrentPosition(pos=>{
+ (root.CISNative?.locate||navigator.geolocation.getCurrentPosition.bind(navigator.geolocation))(pos=>{
   if(token!==requestId)return;requesting=false;const c=pos.coords,p={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,t:pos.timestamp,speedKph:Number.isFinite(c.speed)&&c.speed>=0?c.speed*3.6:null,heading:Number.isFinite(c.heading)&&c.heading>=0&&c.heading<360?c.heading*rad:null};
   if(!valid(p)||!Number.isFinite(p.accuracy)||p.accuracy<0){locationState='GPS unavailable';changed();return}
   fix=p;locationState=p.accuracy>50?'Weak GPS':'';if(explicit)camera.center();changed();
  },err=>{if(token!==requestId)return;requesting=false;locationState=err.code===1?'GPS off':'GPS unavailable';changed()}, {enableHighAccuracy:true,maximumAge:explicit?0:10000,timeout:12000});
 }
 async function initLocation(){
+ if(root.CISNative)return; // Native location is requested by an explicit locate/record gesture.
  if(!navigator.geolocation){locationState='GPS unavailable';changed();return}
  try{const q=await navigator.permissions?.query({name:'geolocation'});if(q?.state==='granted')locate();else if(q?.state==='denied'){locationState='GPS off';changed()}}catch(_){}
 }
@@ -177,7 +178,7 @@ function render(ctx,w,h,route,headingUp=true,state={}){
   if(!pending){pending=true;tileTimer=setTimeout(()=>{pending=false;tileUpdate()},90)}
  }
  ctx.clearRect(0,0,w,h);if(!street){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h)}
- function path(ps,color,width){if(ps.length<2)return;ctx.beginPath();for(let i=0;i<ps.length;i++){const a=px(ps[i]);i?ctx.lineTo(...a):ctx.moveTo(...a)}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()}
+ function path(ps,color,width){if(ps.length<2)return;ctx.beginPath();let previous=null;for(let i=0;i<ps.length;i++){const a=px(ps[i]);if(i&&i<ps.length-1&&previous&&Math.hypot(a[0]-previous[0],a[1]-previous[1])<.65)continue;i?ctx.lineTo(...a):ctx.moveTo(...a);previous=a}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()}
  if(routePoints.length){
   ctx.save();if(selectedSegment)ctx.globalAlpha=.42;
   for(const seg of route.mapSegments){if(seg.length<2)continue;if(street)path(seg,'#080e10',6);let run=[seg[0]],color=null;for(let j=1;j<seg.length;j++){const a=seg[j-1],b=seg[j],next=window.CISRideHub.routeColor((a.km+b.km)/2,a,b);if(color!==null&&next!==color){path(run,color,3.8);run=[a]}run.push(b);color=next}if(color)path(run,color,3.8)}

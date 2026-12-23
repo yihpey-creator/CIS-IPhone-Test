@@ -114,8 +114,27 @@ function routeActions(){
 function menuRows(){return [
  navAction('profile','Rider Profile','',openRiderProfile),
  navAction('preferences','Ride Preferences','',openPreferences),
- navAction('effort','Analyse Effort','',()=>pick('analysis'))
+ navAction('effort','Analyse Effort','',()=>pick('analysis')),
+ navAction('preferences','Power & Recording Test','',powerTest)
  ]}
+function powerTest(){
+ closeDrawer();view='power-test';show('Power & Recording Test');
+ const p=window.CISPower,info=p.report(),s=info.summary;
+ hint(window.CISNative?'Native GPS journal · screen-lock continuation requires physical iPhone validation.':'Web field test · recording pauses when CIS is hidden or the phone locks. Keep the app visible.');
+ const section=panel('v118-power-results');body.append(section);
+ const make=(heading,value)=>{const el=document.createElement('div'),a=document.createElement('span'),b=document.createElement('strong');a.textContent=heading;b.textContent=value;el.append(a,b);section.append(el)};
+ function duration(ms){return fmt(Math.round(ms/1000))}
+ if(s){make('Recorded test time',duration(s.activeMs));for(const mode of p.modes){if(s.ms[mode]>0)make(({map:'Map',orbit:'Orbit',eco:'Eco',locked:'Screen Off',background:'Background'})[mode],duration(s.ms[mode]))}
+ make('GPS samples accepted',String(s.counts.accepted));make('Rejected / duplicate',String(Math.max(0,s.counts.received-s.counts.accepted)));make('Longest accepted GPS gap',s.maxGapMs?(s.maxGapMs/1000).toFixed(1)+' s':'—');make('Gaps over 15 s',String(s.delays));make('Street map frames',String(s.counts.map));make('Orbit frames',String(s.counts.orbit));make('Eco frames',String(s.counts.eco));make('IQ graph updates',String(s.counts.iq));
+ const rate=p.drain(s);make('Recorded-time drain',rate===null?'—':rate.toFixed(1)+' %/h');
+ }else hint('No completed test yet. Set start battery and record a short ride.',section);
+ const fields=panel('v118-power-fields');body.append(fields);
+ function field(label,value,which){const row=document.createElement('label'),span=document.createElement('span'),input=document.createElement('input');span.textContent=label;input.type='number';input.inputMode='numeric';input.min='0';input.max='100';input.step='1';input.placeholder='%';input.value=value??'';input.setAttribute('aria-label',label);input.onchange=()=>{if(input.value!==''&&p.battery(Number(input.value),which))powerTest()};row.append(span,input);fields.append(row)}
+ field('Next ride · start battery',info.batteryStart,'start');if(s){field('Last test · end battery',s.batteryEnd,'end');if(s.batteryStart!=null)hint('Test started at '+s.batteryStart+'%.',fields)}
+ if(window.CISNative){const btn=button('Read device battery',async()=>{try{const level=await window.CISNative.battery();if(!Number.isFinite(level))throw Error();p.battery(Math.round(level),s?'end':'start');powerTest()}catch(_){hint('Native battery reading unavailable.',fields)}});fields.append(btn)}
+ hint('Repeat on the same iPhone, route, brightness and duration (at least 30 minutes per mode). Compare only single-mode tests; GPS quality and battery percentage must be checked together. Frame counts are workload indicators, not measured energy.');
+ footer(button('Done',dismiss,'v73-primary'));
+}
 function renderDrawer(){
  dock.replaceChildren();dock.setAttribute('aria-label','Settings');
  const title=document.createElement('h3');title.className='v82-drawer-title';title.textContent='Settings';dock.append(title);
@@ -206,11 +225,11 @@ function search(replace=false,draft=null){
   function useLocation(){
    if(busy||gpsPending||!current())return;
    const loc=window.CISPreRideMap?.location();if(loc&&Date.now()-loc.t<=120000){select({name:'Current Location',accuracy:loc.accuracy,lat:loc.lat,lon:loc.lon});return}
-   if(!navigator.geolocation){if(!searching)tell('Location Unavailable · Enter Start',true);return}
+   if(!window.CISNative&&!navigator.geolocation){if(!searching)tell('Location Unavailable · Enter Start',true);return}
    cancel();const rev=revision;gpsPending=true;input.placeholder='Current Location';update();
    const alive=()=>current()&&editors[key]&&rev===revision&&order[0]===key;
    function restore(){gpsPending=false;if(editors[key]&&order.includes(key))input.placeholder=labelAt(order.indexOf(key))}
-   navigator.geolocation.getCurrentPosition(pos=>{
+   (window.CISNative?.locate||navigator.geolocation.getCurrentPosition.bind(navigator.geolocation))(pos=>{
     const accept=alive();restore();if(!accept||!f(pos.coords.latitude)||!f(pos.coords.longitude)){update();return}
     const c=pos.coords;select({name:'Current Location',accuracy:c.accuracy,lat:c.latitude,lon:c.longitude})
    },()=>{const accept=alive();restore();if(accept&&!searching)tell('Location Unavailable · Enter Start',true);update()},{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
@@ -593,9 +612,9 @@ function renderLiveIQ(){
  else if(type==='rhythm'){const connected=st.telemetry?.available?.cad||f(st.telemetry?.cad),label=(r,b)=>!r?'—':r.grade<=-3?'Control':connected&&b?b.join('–')+' rpm':S.technique(r.grade);rowEl.append(stat('TARGET',label(row,band)),stat('SECTION LEFT',metres,'m'),stat('NEXT TARGET',label(next,nextBand)));chart=liveChart(connected?'Motion IQ · live cadence':'Motion IQ · technique and section progress');detail.textContent=connected?'Cadence sensor':band?'Technique · no cadence sensor':'Controlled descent';livePlan.replaceChildren(rowEl,chart,detail);rhythmChart(row,km,st,chart);}
  else{const g=next?.grade;rowEl.append(stat('NEXT GRADE',f(g)?(g>0?'+':'')+g.toFixed(1):'—',f(g)?'%':''),stat('IN',next?metres:'—',next?'m':''),stat('VIEW',(plan.route.km*iqZoom.terrain).toFixed(1),'km'));chart=elevationChart(km,matched);if(f(g))rowEl.children[0].querySelector('strong').style.color=gradeColor(g);livePlan.replaceChildren(rowEl,chart);}
 }
-let lastIQPaint=-Infinity;
+let lastIQPaint=-Infinity,nearestMemo=null;
 function liveUpdate(fix,active,timer,accuracy,telemetry={},paint=true){
- const drawIQ=()=>{if(paint&&['map','orbit'].includes(app.dataset.display)&&!iqPanel.hidden&&performance.now()-lastIQPaint>=1000){lastIQPaint=performance.now();renderLiveIQ()}};
+ const drawIQ=()=>{if(paint&&['map','orbit'].includes(app.dataset.display)&&!iqPanel.hidden&&performance.now()-lastIQPaint>=1000){lastIQPaint=performance.now();window.CISPower?.count('iq');renderLiveIQ()}};
  const put=(id,t)=>{if(paint)setText(id,t)};
  if(app.dataset.source!=='live')return;
  const route=routePreview?.route,validGPS=!!fix&&f(accuracy)&&accuracy<=50&&Date.now()-(fix?.t??0)<=15000;
@@ -605,7 +624,7 @@ function liveUpdate(fix,active,timer,accuracy,telemetry={},paint=true){
  const now=plan?.clockBasis==='elapsed'?(telemetry.wall??timer):timer;
  function unavailable(label){execution?.disconnect();if(trackHistory.at(-1)?.valid)trackHistory.push({km:matchKm??0,time:now,valid:false});liveStatus={matched:false,km:matchKm??0,label,telemetry,exec:execution?.snapshot(timer>0?now:null)};drawIQ()}
  if(!active||!validGPS){if(!f(matchKm))put('v67-distance-label','route');put('v65-remaining',Math.max(0,route.km-(matchKm||0)).toFixed(1)+' km');nav();unavailable(active?'Waiting for GPS match':timer>0?'Paused':'Route start preview');return}
- const match=nearest(fix,route);if(match.d>Math.max(35,accuracy*1.5)){nav({offRoute:true});put('v65-remaining',Math.max(0,route.km-(matchKm||0)).toFixed(1)+' km');unavailable('Off route · split tracking paused');return}
+ const match=nearestMemo?.fix===fix&&nearestMemo.route===route?nearestMemo.match:nearest(fix,route);nearestMemo={fix,route,match};if(match.d>Math.max(35,accuracy*1.5)){nav({offRoute:true});put('v65-remaining',Math.max(0,route.km-(matchKm||0)).toFixed(1)+' km');unavailable('Off route · split tracking paused');return}
  if(!plan){if(lastFixId!==fix.t){matchKm=Math.max(matchKm??0,match.km);lastFixId=fix.t;}put('v65-remaining',Math.max(0,route.km-matchKm).toFixed(1)+' km');nav({matched:true,finished:route.km-matchKm<=.012});drawIQ();return}
  let previousTask=liveStatus?.exec?.idx;
  if(lastFixId!==fix.t){

@@ -2,8 +2,9 @@
    If the API is absent or denied, recording behavior remains unchanged. */
 (()=>{
 'use strict';
-let wanted=false,lock=null,pending=false;
+let wanted=false,lock=null,pending=false,mode='map';
 async function acquire(){
+ if(window.CISNative){window.CISNative.wake(wanted&&!document.hidden&&mode!=='locked');return}
  if(!wanted||document.hidden||lock||pending||!navigator.wakeLock?.request)return;
  pending=true;
  try{
@@ -16,11 +17,12 @@ async function acquire(){
 }
 function start(){wanted=true;void acquire()}
 function release(){const old=lock;lock=null;if(old)void old.release().catch(()=>{})}
-function stop(){wanted=false;release()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)release();else void acquire()});
+function stop(){wanted=false;release();window.CISNative?.wake(false)}
+function display(value){mode=value;if(window.CISNative)void acquire()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){release();window.CISNative?.wake(false)}else void acquire()});
 window.addEventListener('pagehide',stop);
-window.CISFieldWake={start,stop};
-if('serviceWorker' in navigator)window.addEventListener('load',()=>{
+window.CISFieldWake={start,stop,display};
+if(!window.CISNative&&'serviceWorker' in navigator)window.addEventListener('load',()=>{
  navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
 });
 })();

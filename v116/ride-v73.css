@@ -838,3 +838,9 @@ body.replay-open{margin:0;overflow:hidden;overscroll-behavior:none}
 #replay55[data-source=live] #v73-live-plan .v82-iq-chart{min-width:0;width:100%;max-width:none;align-self:stretch}
 @media(max-height:600px){#replay55{--iq-route-height:clamp(192px,calc(var(--cis-view-height,100dvh)*.39),224px)}}
 @media(max-width:350px){#replay55 .cis117-stat{padding:10px 9px}#replay55 .cis117-stat-value b{font-size:19px}#replay55 .cis117-chart{padding-inline:7px}}
+
+/* V118 field-test metrics: only shown from Settings. */
+#replay55 .v118-power-results,#replay55 .v118-power-fields{border:1px solid #35443a;border-radius:12px;padding:12px;background:#151d19;margin:12px 0;display:grid;gap:10px}
+#replay55 .v118-power-results>div,#replay55 .v118-power-fields>label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:#ced8d0}
+#replay55 .v118-power-results strong{color:#c8fa64;text-align:right;font-variant-numeric:tabular-nums}
+#replay55 .v118-power-fields input{width:86px;padding:9px;background:#202a24;border:1px solid #48584c;border-radius:8px;color:white;font:inherit;text-align:right}
