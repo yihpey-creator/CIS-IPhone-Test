@@ -98,6 +98,7 @@ function render(r,container,{map,onClose}={}){
  for(const c of cards){const card=make('div','cis117-stat');card.append(make('small','',c.label));const val=make('div','cis117-stat-value');val.append(make('b','',c.value));if(c.unit&&c.value!=='—')val.append(make('span','',c.unit));card.append(val);grids.append(card)}top.append(grids);
  if(r.activity&&f(model.m.elapsed)&&f(model.m.moving))top.append(make('p','cis117-other','Other time (est.) · '+duration(Math.max(0,model.m.elapsed-model.m.moving))));
  container.append(top);
+ root.CISProEffortView?.render(r,container,{onSelect:select,profileTarget:()=>profile.scrollIntoView({block:'start',behavior:'auto'})});
  const profile=make('section','cis117-profile'),header=make('div','cis117-profile-head'),h=make('h3','','Effort Profile');header.append(h);
  const modes=make('div','cis117-axis');modes.setAttribute('role','group');modes.setAttribute('aria-label','Chart horizontal axis');
  const modeButtons=[];
