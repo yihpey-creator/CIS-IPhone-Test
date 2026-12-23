@@ -32,8 +32,8 @@ let raceSelection=null,raceRail=null;
 let execution=null,trackHistory=[],lastFixId=null,liveStatus=null,selected=null,plan=null,routePreview=null,view='start',archive=[],dbReady=null,reportFrame=null,reportIndex=0,matchKm=null,matchAt=null,loadVersion=0,filePurpose='route';
 const body=$('v73-body'),foot=$('v73-foot');const setText=(id,t)=>{const e=$(id);if(e.textContent!==String(t))e.textContent=t};
 let returnFocus=null,searchAbort=null;
-function show(title,sub=''){const opening=overlay.hidden;if(opening)returnFocus=document.activeElement;overlay.hidden=false;overlay.dataset.view=view;$('v73-sheet').setAttribute('aria-label',title);$('v67-source').setAttribute('aria-expanded',String(!isRouteSheet()&&!['search','search-actions','alternatives'].includes(view)));$('v80-route').setAttribute('aria-expanded',String(isRouteSheet()));$('v67-search').setAttribute('aria-expanded',String(['search','search-actions','alternatives'].includes(view)));setText('v73-title',title);setText('v73-sub',sub);$('v73-sub').hidden=!sub;body.replaceChildren();body.scrollTop=0;foot.replaceChildren();foot.hidden=true;if(opening)$('v73-close').focus({preventScroll:true});}
-function dismiss(){if(overlay.hidden)return;overlay.hidden=true;loadVersion++;searchAbort?.abort();searchAbort=null;$('v67-search').setAttribute('aria-expanded','false');$('v67-source').setAttribute('aria-expanded','false');$('v80-route').setAttribute('aria-expanded','false');const target=returnFocus;returnFocus=null;if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});}
+function show(title,sub=''){reportFrame?.destroy?.();reportFrame=null;const opening=overlay.hidden;if(opening)returnFocus=document.activeElement;overlay.hidden=false;overlay.dataset.view=view;$('v73-sheet').setAttribute('aria-label',title);$('v67-source').setAttribute('aria-expanded',String(!isRouteSheet()&&!['search','search-actions','alternatives'].includes(view)));$('v80-route').setAttribute('aria-expanded',String(isRouteSheet()));$('v67-search').setAttribute('aria-expanded',String(['search','search-actions','alternatives'].includes(view)));setText('v73-title',title);setText('v73-sub',sub);$('v73-sub').hidden=!sub;body.replaceChildren();body.scrollTop=0;foot.replaceChildren();foot.hidden=true;if(opening)$('v73-close').focus({preventScroll:true});}
+function dismiss(){if(overlay.hidden)return;reportFrame?.destroy?.();reportFrame=null;overlay.hidden=true;loadVersion++;searchAbort?.abort();searchAbort=null;$('v67-search').setAttribute('aria-expanded','false');$('v67-source').setAttribute('aria-expanded','false');$('v80-route').setAttribute('aria-expanded','false');const target=returnFocus;returnFocus=null;if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});}
 $('v73-close').addEventListener('click',e=>{e.stopPropagation();dismiss()});
 overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden){e.preventDefault();e.stopImmediatePropagation();dismiss()}},true);
@@ -404,64 +404,52 @@ function routeGraphic(r,street){
  const marker=add('circle',{r:6,fill:'#c8fa64',stroke:'#fff','stroke-width':2,visibility:'hidden'});
  el.append(svg);let status=null;
  if(street){status=document.createElement('span');status.className='v87-map-selection';el.append(status);const credit=document.createElement('a');credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener noreferrer';credit.textContent='© OpenStreetMap contributors';credit.className='v87-map-attribution';el.append(credit)}
- function select(p,index){if(!data.validCoord(p)){marker.setAttribute('visibility','hidden');if(status)status.textContent='No GPS at selected sample';return}const [x,y]=px(merc(p));marker.setAttribute('cx',x);marker.setAttribute('cy',y);marker.setAttribute('visibility','visible');if(status)status.textContent=(f(p.km)?p.km.toFixed(2)+' km':'Sample '+(index+1))}
- return {el,select}
+ if(!street)return {el,select:()=>{}};
+ // Remain scroll-friendly at fit view. Zoom in to pan; tap the route to
+ // select an actual recorded point, never an interpolated GPS measurement.
+ const api=window.CISEffortReport,projected=[];
+ for(let i=0;i<points.length;i++)if(data.validCoord(points[i])){const [x,y]=px(merc(points[i]));projected.push({x,y,index:i})}
+ for(const [s,end] of [[projected[0],false],[projected.at(-1),true]]){
+  if(!s)continue;const c=add('circle',{cx:s.x,cy:s.y,r:4,fill:end?'#f2f5f1':'#c8fa64',stroke:'#101512','stroke-width':1.8,'vector-effect':'non-scaling-stroke'});c.style.pointerEvents='none'
+ }
+ svg.append(marker);
+ const buttons=panel('cis117-map-tools'),mk=(label,caption,fn)=>{const b=button(caption,fn,'cis117-map-tool');b.setAttribute('aria-label',label);b.title=label;buttons.append(b);return b};
+ let win={x:0,y:0,w:W,h:H},choose=null,pointers=new Map(),drag=false,gap=null;
+ const plus=mk('Zoom report map in','+',()=>zoom(1.5)),minus=mk('Zoom report map out','−',()=>zoom(1/1.5)),fit=mk('Fit entire route','',()=>apply({x:0,y:0,w:W,h:H}));fit.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>';
+ el.append(buttons);
+ svg.tabIndex=0;svg.setAttribute('aria-label','Recorded route map. Tap a route position to inspect measurements. Zoom in to pan. Use the map controls to fit or zoom.');
+ function apply(v){win={...v,x:Math.max(0,Math.min(W-v.w,v.x)),y:Math.max(0,Math.min(H-v.h,v.y))};svg.setAttribute('viewBox',[win.x,win.y,win.w,win.h].join(' '));el.dataset.zoomed=String(win.w<W-.01);plus.disabled=win.w<=W/4+.01;minus.disabled=win.w>=W-.01;fit.disabled=win.w>=W-.01;marker.setAttribute('r',6*win.w/W)}
+ function coordinate(x,y){const c=svg.createSVGPoint();c.x=x;c.y=y;return c.matrixTransform(svg.getScreenCTM().inverse())}
+ function zoom(factor,c){apply(api.mapWindow(win,factor,c?.x,c?.y,W,H))}
+ svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(!pointers.size){drag=false;gap=null}pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});try{svg.setPointerCapture(e.pointerId)}catch(_){}if(pointers.size>1){drag=true;const [a,b]=pointers.values();gap=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}});
+ svg.addEventListener('pointermove',e=>{
+  const p=pointers.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pointers.size>1){const [a,b]=pointers.values(),g=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));if(gap)zoom(g/gap,coordinate((a.x+b.x)/2,(a.y+b.y)/2));gap=g;drag=true;return}
+  if(Math.hypot(p.x-p.startX,p.y-p.startY)>7)drag=true;
+  if(drag&&win.w<W){const rect=svg.getBoundingClientRect();apply({...win,x:win.x-dx*win.w/Math.max(1,rect.width),y:win.y-dy*win.h/Math.max(1,rect.height)})}
+ });
+ function end(e,valid){const p=pointers.get(e.pointerId);if(!p)return;const tap=valid&&!drag&&pointers.size===1&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<8;pointers.delete(e.pointerId);if(pointers.size<2)gap=null;
+  if(tap){const c=coordinate(e.clientX,e.clientY),rect=svg.getBoundingClientRect(),index=api.nearestProjected(projected,c.x,c.y,28*win.w/Math.max(1,rect.width));if(index!==null)choose?.(index)}
+ }
+ svg.addEventListener('pointerup',e=>end(e,true));svg.addEventListener('pointercancel',e=>end(e,false));svg.addEventListener('lostpointercapture',e=>end(e,false));
+ svg.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.004),coordinate(e.clientX,e.clientY))}},{passive:false});
+ svg.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.5)}else if(e.key==='-'){e.preventDefault();zoom(1/1.5)}else if(e.key==='Home'){e.preventDefault();apply({x:0,y:0,w:W,h:H})}else if(win.w<W&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();apply({...win,x:win.x+(e.key==='ArrowLeft'?-win.w*.1:e.key==='ArrowRight'?win.w*.1:0),y:win.y+(e.key==='ArrowUp'?-win.h*.1:e.key==='ArrowDown'?win.h*.1:0)})}});
+ apply(win);
+ function select(p,index){if(!data.validCoord(p)){marker.setAttribute('visibility','hidden');status.textContent='No GPS at selected sample';return}const [x,y]=px(merc(p));marker.setAttribute('cx',x);marker.setAttribute('cy',y);marker.setAttribute('visibility','visible');status.textContent=(f(p.km)?p.km.toFixed(2)+' km':'Sample '+(index+1));
+  if(x<win.x||x>win.x+win.w||y<win.y||y>win.y+win.h)apply({...win,x:x-win.w/2,y:y-win.h/2})
+ }
+ function clear(){marker.setAttribute('visibility','hidden');status.textContent='';}
+ return {el,select,clear,onSelect:fn=>{choose=fn}};
 }
 function report(r,onBack=()=>pick('analysis')){
  selected=r;view='report';show('Analyse Effort',r.name);
- const summary=panel('v87-insight');window.CISInsight.render(r,summary);body.append(summary);
- const mdefs=[['speed','Speed','km/h','#c8fa64'],['power','Power','W','#65b7e5'],['hr','Heart Rate','bpm','#ee8a96'],['cad','Cadence','rpm','#b8a2f3']];
- const map=routeGraphic(r,true),effortView=panel('v87-effort-view');effortView.append(map.el);body.append(effortView);
- const chart=panel('v73-chart');const chartHeader=document.createElement('div');chartHeader.className='v73-chart-head';const title=document.createElement('h3');title.textContent='Effort Profile';chartHeader.append(title);const cursorLabel=document.createElement('span');let byDistance=r.km>0.001;cursorLabel.textContent=byDistance?'Distance':'Elapsed';const axis=document.createElement('select');axis.setAttribute('aria-label','Effort chart axis');axis.className='v87-axis';axis.innerHTML='<option value="distance">Distance</option><option value="time" >Elapsed Time</option>';chartHeader.append(axis);chart.append(chartHeader);
- const canvas=document.createElement('canvas');canvas.id='v73-effort-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','Synchronized speed, power, heart rate, cadence and elevation. Tap any graph to inspect a ride position. Use left and right arrow keys to move the cursor.');canvas.setAttribute('role','img');canvas.setAttribute('aria-describedby','v74-effort-selection');chart.append(canvas);
- const selection=document.createElement('div');selection.id='v74-effort-selection';selection.className='v74-visually-hidden';selection.setAttribute('aria-live','polite');selection.textContent='No position selected.';chart.append(selection);effortView.append(chart);
- const methodology=summary.querySelector('.v91-info');hint(r.activity?'Moving time uses sustained motion with a 2 km/h entry threshold, slow-motion hysteresis and cadence when available; segment breaks and gaps over 30 s are excluded. Sensor averages are time-weighted over valid intervals; charts share the same position cursor.':'Route-only file · elevation may be present, but no recorded effort measurements.',methodology);
- let saveStatus=document.createElement('p');saveStatus.id='v73-save-status';saveStatus.className='v73-hint';saveStatus.textContent=r.preloaded||r.id?'Saved':r.demo?'Demo':'';body.append(saveStatus);
+ const map=routeGraphic(r,true),reportView=panel('cis117-report');body.append(reportView);
+ reportFrame=window.CISEffortReport.render(r,reportView,{map});
+ // Shared terrain results and source/methodology notes, below readable graphs.
+ const summary=panel('v87-insight cis117-terrain');window.CISInsight.render(r,summary);
+ for(const group of summary.querySelectorAll('.v86-stat-group'))if(group.querySelector('h4')?.textContent!=='Terrain')group.remove();
+ const details=document.createElement('details');details.className='cis117-terrain-details';const detailTitle=document.createElement('summary');detailTitle.textContent='Terrain & Data Notes';details.append(detailTitle,summary);body.append(details); let saveStatus=document.createElement('p');saveStatus.id='v73-save-status';saveStatus.className='v73-hint';saveStatus.textContent=r.preloaded||r.id?'Saved':r.demo?'Demo':'';body.append(saveStatus);
  const exports=panel('v87-exports');if(r.hasRoute)exports.append(button('Export GPX',()=>{try{window.CISRideExport.download(r,'gpx')}catch(e){saveStatus.textContent=e.message}}));if(window.CISRideExport.canFit(r))exports.append(button('Export FIT '+window.CISRideExport.fitKind(r),async()=>{try{await window.CISRideExport.download(r,'fit')}catch(e){saveStatus.textContent=e.message}}));else if(r.activity){const info=hint('FIT Export Unavailable',exports);info.title='FIT export requires a recorded activity with timestamps or a GPS course.';}if(exports.children.length)body.append(exports);let back=button('Back',onBack);let saveButton=button('Save Ride',async()=>{saveButton.disabled=true;try{await save(r);saveStatus.textContent='Saved';saveButton.hidden=true}catch(e){saveButton.disabled=false;saveStatus.textContent='Unable to save on this device.'}},'v73-primary');if(r.id||r.demo)saveButton.hidden=true;footer(back,saveButton);
- const points=data.analysisPoints(r),first=points.find(p=>f(p.time))?.time??0,hasTime=points.filter(p=>f(p.time)).length>=2&&points.some(p=>f(p.time)&&p.time>first);
- axis.querySelector('[value=time]').disabled=!hasTime;axis.querySelector('[value=distance]').disabled=!(r.km>0.001);axis.hidden=!hasTime||!(r.km>0.001);byDistance=!hasTime&&r.km>0.001;axis.value=byDistance?'distance':'time';cursorLabel.textContent=byDistance?'Distance':hasTime?'Elapsed':'Samples';
- let values=[],maxX=1;
- function updateAxis(){let prev=0;values=points.map((p,i)=>{const v=byDistance?p.km:hasTime&&f(p.time)?p.time-first:hasTime?prev:i;return prev=Math.max(prev,f(v)?v:prev)});maxX=Math.max(.0001,values.at(-1)||1)}
- updateAxis();
- let defs=[...mdefs,['z','Elevation','m','#d1d5d2']],lanes=defs.map(([k,label,unit,col])=>{let lo=Infinity,hi=-Infinity;for(let p of points)if(f(p[k])){lo=Math.min(lo,p[k]);hi=Math.max(hi,p[k])}return {k,label,unit,col,lo,hi,available:lo<Infinity}});
- axis.onchange=()=>{byDistance=axis.value==='distance';updateAxis();draw()};
-
- let selectedIndex=points.length?0:null;
- function indexAt(target){let l=0,h=values.length-1;while(l<h){let m=(l+h)>>1;if(values[m]<target)l=m+1;else h=m}if(l&&Math.abs(values[l-1]-target)<Math.abs(values[l]-target))l--;return l}
- function valueText(l,v){return f(v)?(l.k==='speed'?v.toFixed(1):String(Math.round(v)))+' '+l.unit:'—'}
- function draw(){
- if(overlay.hidden||view!=='report'||!canvas.isConnected)return;
- const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const ratio=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);let ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.fillStyle='#101311';ctx.fillRect(0,0,w,h);
- const L=9,R=w-9,px=t=>L+(R-L)*Math.min(1,Math.max(0,t/maxX)),step=Math.max(1,Math.floor(points.length/(w*2))),markers=[],readouts=[];let top=0;
- for(const l of lanes){
-  const elevation=l.k==='z',laneH=h*(elevation?.28:.18),bottom=top+laneH,baseline=bottom-5,plotTop=top+25;
-  if(l.available){
-   const range=Math.max(1,l.hi-l.lo),py=v=>baseline-(v-l.lo)/range*Math.max(1,baseline-plotTop);
-   // Preserve disjoint runs, including gaps between recorded track segments.
-   const runs=[];let run=[];const flush=()=>{if(run.length)runs.push(run);run=[]};
-   for(let i=0;i<points.length;i++){const p=points[i],v=p[l.k];if(p.break)flush();if(!f(v)){flush();continue}if(i%step===0||i===points.length-1||!run.length||!f(points[i+1]?.[l.k])||points[i+1]?.break)run.push([px(values[i]),py(v)])}flush();
-   for(const run of runs){
-    if(elevation){ctx.beginPath();ctx.moveTo(run[0][0],baseline);for(const [x,y] of run)ctx.lineTo(x,y);ctx.lineTo(run.at(-1)[0],baseline);ctx.closePath();ctx.fillStyle='#646867';ctx.fill()}
-    ctx.beginPath();for(let i=0;i<run.length;i++){const [x,y]=run[i];if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle=l.col;ctx.lineWidth=elevation?1.35:1.6;ctx.stroke();
-   }
-   if(selectedIndex!==null){const v=points[selectedIndex]?.[l.k];if(f(v))markers.push({x:px(values[selectedIndex]),y:py(v),color:l.col})}
-  }else{ctx.fillStyle='#859087';ctx.font='11px system-ui';ctx.fillText('Not recorded',L,top+laneH/2+8)}
-  if(!elevation){ctx.strokeStyle='#313a33';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(L,bottom-.5);ctx.lineTo(R,bottom-.5);ctx.stroke()}
-  readouts.push({lane:l,y:top+15,v:selectedIndex===null?null:points[selectedIndex]?.[l.k]});top=bottom;
- }
- if(selectedIndex!==null){
-  const cursorX=px(values[selectedIndex]);ctx.strokeStyle='#f4f7f4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cursorX,0);ctx.lineTo(cursorX,h);ctx.stroke();
-  for(const m of markers){ctx.beginPath();ctx.fillStyle=m.color;ctx.strokeStyle='#101311';ctx.lineWidth=1.5;ctx.arc(m.x,m.y,3.6,0,Math.PI*2);ctx.fill();ctx.stroke()}
- }
- // Draw the readout above the cursor line with subtle opaque backgrounds.
- for(const {lane:l,y,v} of readouts){ctx.font='600 12px system-ui';ctx.textAlign='left';let labelW=ctx.measureText(l.label).width;ctx.fillStyle='#101311';ctx.fillRect(L-3,y-12,labelW+7,16);ctx.fillStyle=l.col;ctx.fillText(l.label,L,y);if(selectedIndex!==null){const t=valueText(l,v),tw=ctx.measureText(t).width;ctx.fillStyle='#101311';ctx.fillRect(R-tw-4,y-12,tw+8,16);ctx.textAlign='right';ctx.fillStyle=l.col;ctx.fillText(t,R,y)}ctx.textAlign='left'}
- if(selectedIndex!==null){const p=points[selectedIndex];map.select(p,selectedIndex);cursorLabel.textContent=byDistance?(values[selectedIndex]||0).toFixed(2)+' / '+r.km.toFixed(2)+' km':hasTime?fmt(values[selectedIndex]):'Sample '+(selectedIndex+1);selection.textContent=cursorLabel.textContent+' · '+lanes.map(l=>l.label+' '+valueText(l,p?.[l.k])).join(' · ')}
- }
- function seek(e){const b=canvas.getBoundingClientRect(),pos=Math.max(0,Math.min(1,(e.clientX-b.left-9)/(b.width-18)));selectedIndex=indexAt(pos*maxX);draw()}
- canvas.onpointerdown=e=>{if(e.button>0)return;canvas.setPointerCapture(e.pointerId);seek(e)};
- canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))seek(e)};
- canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const delta=Math.max(1,Math.round(points.length/100));const old=selectedIndex??0;selectedIndex=e.key==='Home'?0:e.key==='End'?points.length-1:Math.max(0,Math.min(points.length-1,old+(e.key==='ArrowLeft'?-delta:delta)));draw()};
- requestAnimationFrame(draw);let ro=new ResizeObserver(()=>{if(!canvas.isConnected){ro.disconnect();return}draw()});ro.observe(canvas);
 }
 function nearest(p,r){const pts=r.points,c=Math.cos(p.lat*Math.PI/180),k=111195;let best=Infinity,km=0,lo=0,hi=pts.length-1;if(matchKm!==null){while(lo<hi){let m=(lo+hi)>>1;if(pts[m].km<matchKm-.15)lo=m+1;else hi=m}}for(let i=Math.max(1,lo);i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!data.validCoord(a)||!data.validCoord(b)||b.break)continue;if(matchKm!==null&&a.km>matchKm+0.6)break;if(matchKm!==null&&b.km<matchKm-.15)continue;if(matchKm===null&&a.km>0.3)break;let ax=(a.lon-p.lon)*k*c,ay=(a.lat-p.lat)*k,bx=(b.lon-p.lon)*k*c,by=(b.lat-p.lat)*k,dx=bx-ax,dy=by-ay,den=dx*dx+dy*dy,t=den?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/den)):0,d=(ax+t*dx)**2+(ay+t*dy)**2;if(d<best){best=d;km=a.km+(b.km-a.km)*t}}return {d:Math.sqrt(best),km}}
 const livePlan=document.createElement('div');livePlan.id='v73-live-plan';livePlan.hidden=true;$('v67-live-info-note').after(livePlan);

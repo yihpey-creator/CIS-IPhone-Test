@@ -30,7 +30,7 @@
       const r = shell.getBoundingClientRect(), css = win.getComputedStyle(probe);
       const mode = win.navigator.standalone || win.matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser';
       const px = n => Math.round(n);
-      info.textContent = 'CIS V116.1 | ' + mode + '\nScreen ' + win.screen.width + '×' + win.screen.height +
+      info.textContent = 'CIS V117 | ' + mode + '\nScreen ' + win.screen.width + '×' + win.screen.height +
         ' | Visible ' + px(v.width) + '×' + px(v.height) + '\nShell ' + px(r.width) + '×' + px(r.height) +
         ' | Top/Bottom gap ' + px(r.top - v.top) + '/' + px(v.top + v.height - r.bottom) +
         ' px\nSafe top/bottom ' + css.paddingTop + '/' + css.paddingBottom;
